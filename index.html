@@ -41,7 +41,10 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
 {
 // внутри телеграма: развернуть на весь экран и не закрывать окно от свайпа вниз
 {const tg=(n,p)=>{try{const j=JSON.stringify(p||{});if(window.TelegramWebviewProxy)TelegramWebviewProxy.postEvent(n,j);else if(parent!==window)parent.postMessage(JSON.stringify({eventType:n,eventData:p||{}}),'https://web.telegram.org')}catch(e){}};
-tg('web_app_ready');tg('web_app_expand');tg('web_app_setup_swipe_behavior',{allow_vertical_swipe:false});tg('web_app_set_header_color',{color:'#1a0305'});tg('web_app_set_background_color',{color:'#1a0305'})}
+tg('web_app_ready');
+// вышла новая версия, а телеграм показывает сохраненную: один раз открыть свежую
+try{fetch('ver.txt?'+Date.now(),{cache:'no-store'}).then(q=>q.ok?q.text():'').then(v=>{v=v.trim();if(/^\d+$/.test(v)&&+v>3&&!location.search.includes('v='+v))location.replace(location.pathname+'?v='+v+location.hash)}).catch(()=>{})}catch(e){}
+tg('web_app_expand');tg('web_app_setup_swipe_behavior',{allow_vertical_swipe:false});tg('web_app_set_header_color',{color:'#1a0305'});tg('web_app_set_background_color',{color:'#1a0305'})}
 const $=i=>document.getElementById(i),cv=$('c'),hint=$('hint');
 const clamp=(x,a,b)=>x<a?a:x>b?b:x,mix=(a,b,t)=>a+(b-a)*t,smooth=(a,b,x)=>{x=clamp((x-a)/(b-a),0,1);return x*x*(3-2*x)};
 const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
@@ -242,17 +245,20 @@ function build(){
 /* ---------- отражение, толпа, пыль ---------- */
 const mirM=satin.clone();mirM.transparent=true;mirM.opacity=.2;mirM.depthWrite=false;mirM.normalMap=null;const mir=new THREE.Mesh(geo,mirM);mir.scale.y=-1;mir.frustumCulled=false;mir.renderOrder=2;scene.add(mir);
 const MAXC=LOW?26:44,cg=new THREE.BufferGeometry();{for(const a of['position','normal','color','uv'])cg.setAttribute(a,geo.attributes[a]);const rows=[];for(let j=0;j<TOPR;j+=6)rows.push(j);for(let j=TOPR;j<=NV;j+=2)rows.push(j);const ix=[],S=3;for(let q=0;q<rows.length-1;q++)for(let i=0;i+S<=NU;i+=S){const a=rows[q]*(NU+1)+i,b=a+S,c=rows[q+1]*(NU+1)+i,e=c+S;ix.push(a,b,c,b,e,c)}cg.setIndex(ix)}
-const crowd=new THREE.InstancedMesh(cg,satin,MAXC);crowd.frustumCulled=false;crowd.count=0;scene.add(crowd);
+const crowd=new THREE.InstancedMesh(cg,satin,MAXC);satin.onBeforeCompile=h=>{h.vertexShader=h.vertexShader.replace('#include <common>','#include <common>\nvarying float vF;').replace('#include <begin_vertex>','#include <begin_vertex>\nvF=1.;\n#ifdef USE_INSTANCING_COLOR\nvF=instanceColor.r;\n#endif');h.fragmentShader=h.fragmentShader.replace('#include <common>','#include <common>\nvarying float vF;').replace('#include <opaque_fragment>','#include <opaque_fragment>\ngl_FragColor=vec4(gl_FragColor.rgb*vF,vF);')};crowd.frustumCulled=false;crowd.count=0;scene.add(crowd);
 const spots=[];{let s=7;const rnd=()=>(s=(s*16807)%2147483647)/2147483647;for(let z=-6;z<=1;z++)for(let x=-3;x<=3;x++)if(x||z)spots.push([(x+(z&1)*.5)*1.72+(rnd()-.5)*.4,z*1.55+(rnd()-.5)*.4,rnd()*6.283,.94+.12*rnd()]);
  spots.sort((a,b)=>Math.hypot(a[0],a[1]*.8)-Math.hypot(b[0],b[1]*.8));spots.length=Math.min(spots.length,MAXC)}
-let heat=0,born=0,popAt=0,crowdOK=true;const age=new Float32Array(MAXC),cm=new THREE.Matrix4(),cq=new THREE.Quaternion(),cu=new THREE.Vector3(0,1,0),cp=new THREE.Vector3(),cs=new THREE.Vector3();
+let heat=0,born=0,popAt=0,gone=0,from=0;const fallen=new Float32Array(MAXC),cc=new THREE.Color(1,1,1);for(let i=0;i<MAXC;i++)crowd.setColorAt(i,cc);let crowdOK=true;const age=new Float32Array(MAXC),cm=new THREE.Matrix4(),cq=new THREE.Quaternion(),cu=new THREE.Vector3(0,1,0),cp=new THREE.Vector3(),cs=new THREE.Vector3();
 function people(dt){ // крутишь без остановки: на удары вокруг появляются такие же. остановился: гаснут
   const full=tape>.97;heat=full?heat+dt:Math.max(0,heat-dt*6);popAt-=dt;
-  if(crowdOK&&full&&heat>2.2&&born<spots.length&&popAt<=0&&(beat.v>.35||temp>.5||popAt<-.6)){const n=born<3?1:born<9?2:4;for(let k=0;k<n&&born<spots.length;k++)age[born++]=0;popAt=.26}
-  if(!full&&tape<.8)born=Math.max(0,born-Math.ceil(dt*70));if(calm)born=0;
-  pull+=((born?clamp(.35+born/12,0,1):0)-pull)*Math.min(1,dt*(born?1.5:2.6));if(pull<.001)pull=0;
-  for(let i=0;i<born;i++){age[i]=Math.min(1,age[i]+dt*5);const s=spots[i],e=(1-Math.pow(1-age[i],3))*s[3];crowd.setMatrixAt(i,cm.compose(cp.set(s[0],0,s[1]),cq.setFromAxisAngle(cu,s[2]),cs.set(e,e,e)))}
-  crowd.count=born;crowd.instanceMatrix.needsUpdate=true}
+  if(crowdOK&&full&&heat>2.2&&born<spots.length&&popAt<=0&&(beat.v>.35||temp>.5||popAt<-.6)){const n=born<3?1:born<9?2:4;for(let k=0;k<n&&born<spots.length;k++){fallen[born]=0;age[born++]=0}popAt=.26}
+  // остановился: фигуры замирают и растворяются в темноте по одной. снова крутанул: возвращаются
+  if(full){gone=0;from=born}else if(tape<.9)gone+=dt;if(calm)born=0;
+  let up=0;for(let i=0;i<born;i++){const t0=.5+(from-1-i)/Math.max(1,from)*2.1;fallen[i]=full?Math.max(0,fallen[i]-dt*2.4):gone>t0?Math.min(1,fallen[i]+dt/1.3):fallen[i];up+=1-fallen[i]}
+  while(born&&fallen[born-1]>=1){born--;age[born]=0;fallen[born]=0}
+  pull+=((up>.3?clamp(.35+up/12,0,1):0)-pull)*Math.min(1,dt*(full?1.5:.95));if(pull<.001)pull=0;
+  for(let i=0;i<born;i++){age[i]=Math.min(1,age[i]+dt*5);const s=spots[i],e=(1-Math.pow(1-age[i],3))*s[3];const f=fallen[i],g=1-smooth(0,1,f),h=1,w=1;crowd.setMatrixAt(i,cm.compose(cp.set(s[0],0,s[1]),cq.setFromAxisAngle(cu,s[2]),cs.set(e*w,e*h,e*w)));crowd.setColorAt(i,cc.setRGB(g,g,g))}
+  crowd.count=born;crowd.instanceMatrix.needsUpdate=true;crowd.instanceColor.needsUpdate=true}
 const DN=LOW?260:600,dg=new THREE.BufferGeometry();{const p=new Float32Array(DN*3),q=new Float32Array(DN*3);for(let i=0;i<DN;i++){p[i*3]=.4+Math.random()*3.4;p[i*3+1]=Math.random()*3;p[i*3+2]=Math.random()*6.283;for(let k=0;k<3;k++)q[i*3+k]=Math.random()}dg.setAttribute('position',new THREE.BufferAttribute(p,3));dg.setAttribute('q',new THREE.BufferAttribute(q,3))}
 const dustM=new THREE.ShaderMaterial({transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,uniforms:{t:{value:0},sp:{value:0},h:{value:1000},c:{value:new THREE.Color()}},
  vertexShader:'attribute vec3 q;uniform float t,sp,h;varying float a;void main(){float r=position.x,w=position.z+sp*(.35+.5*q.y)/(.5+r);vec4 m=modelViewMatrix*vec4(cos(w)*r,mod(position.y+t*(.05+.1*q.z),3.),sin(w)*r,1.);float z=max(.3,-m.z),f=abs(z-5.6)*.35;gl_PointSize=min(26.,(.008+.012*q.x*q.x+f*.012)/z*h);a=(.35+.65*sin(t*2.*q.z+q.x*30.))/(1.+f*f*5.);gl_Position=projectionMatrix*m;}',
@@ -365,7 +371,7 @@ function logic(dt){
   if(side&&side!==lastDir){lastDir=side;frontFrom=tempGoal;tempGoal=side<0?1:0;front=0}
   front=Math.min(9,front+dt*1.5);temp+=(tempGoal-temp)*Math.min(1,dt*4.2);
   hint.style.opacity=touched&&Math.abs(omega)>1.2?0:1;
-  lit+=((touched?Math.max(tape,smooth(.4,4.5,Math.abs(omega))*.55):.3+.5*smooth(.5,4,Math.abs(omega)))-lit)*Math.min(1,dt*(dir?7:4));spinA+=omega*dt*.55;wt+=dt;people(dt);
+  lit+=((touched?Math.max(tape,smooth(.4,4.5,Math.abs(omega))*.55):.3+.5*smooth(.5,4,Math.abs(omega)))-lit)*Math.min(1,dt*(dir?7:born?1.15:4));spinA+=omega*dt*.55;wt+=dt;people(dt);
 }
 function tick(dt){logic(dt);dance(dt);const n=subs,h=1/60/n;normalsSim();for(let i=0;i<n;i++)sim(h);iron(.7);
   // если ткань все-таки разлетелась, тихо надеть заново
