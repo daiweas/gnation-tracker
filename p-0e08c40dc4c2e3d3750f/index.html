@@ -18,7 +18,6 @@ body{font:700 16px/1.1 "Helvetica Neue",Helvetica,Arial,sans-serif;color:var(--i
 h1{left:24px;top:24px;font-size:clamp(24px,6.4vw,40px)}
 #who{right:24px;top:24px;font-size:16px}
 #hint{left:24px;bottom:24px;font-size:16px;transition:opacity .6s}
-#ph{left:24px;bottom:24px;font-size:16px;opacity:0;transition:opacity .6s}#ph span{opacity:0;transition:opacity .25s}#ph.end span{opacity:1}#hint.up{bottom:50px}
 #date{right:24px;bottom:24px;font-size:16px}
 #gate{position:fixed;inset:0;width:100%;border:0;margin:0;padding:0 24px 72px;background:#0009;color:#d4d0d1;font:inherit;font-size:clamp(28px,8.4vw,64px);line-height:.98;letter-spacing:inherit;text-align:left;display:flex;align-items:flex-end;transition:opacity .5s;cursor:pointer}
 #gate[hidden]{display:none}
@@ -30,7 +29,6 @@ h1{left:24px;top:24px;font-size:clamp(24px,6.4vw,40px)}
 <p class="t" id="who">DAIW</p>
 <p class="t" id="hint">раскрути, чтобы услышать</p>
 <p class="t" id="date"></p>
-<p class="t" id="ph">под плащом<span> никого</span></p>
 <button id="gate" hidden>коснись,<br>чтобы включить звук</button>
 <script>console.warn('Scripts "build/three.js" and "build/three.min.js" are deprecated with r150+, and will be removed with r160. Please use ES Modules or alternatives: https://threejs.org/docs/index.html#manual/en/introduction/Installation'),
 /**
@@ -46,9 +44,9 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
 {const tg=(n,p)=>{try{const j=JSON.stringify(p||{});if(window.TelegramWebviewProxy)TelegramWebviewProxy.postEvent(n,j);else if(parent!==window)parent.postMessage(JSON.stringify({eventType:n,eventData:p||{}}),'https://web.telegram.org')}catch(e){}};
 tg('web_app_ready');
 // вышла новая версия, а телеграм показывает сохраненную: один раз открыть свежую
-try{fetch('ver.txt?'+Date.now(),{cache:'no-store'}).then(q=>q.ok?q.text():'').then(v=>{v=v.trim();if(/^\d+$/.test(v)&&+v>14&&!location.search.includes('v='+v))location.replace(location.pathname+'?v='+v+location.hash)}).catch(()=>{})}catch(e){}
+try{fetch('ver.txt?'+Date.now(),{cache:'no-store'}).then(q=>q.ok?q.text():'').then(v=>{v=v.trim();if(/^\d+$/.test(v)&&+v>15&&!location.search.includes('v='+v))location.replace(location.pathname+'?v='+v+location.hash)}).catch(()=>{})}catch(e){}
 tg('web_app_expand');tg('web_app_setup_swipe_behavior',{allow_vertical_swipe:false});tg('web_app_set_header_color',{color:'#1a0305'});tg('web_app_set_background_color',{color:'#1a0305'})}
-const $=i=>document.getElementById(i),cv=$('c'),hint=$('hint'),ph=$('ph');
+const $=i=>document.getElementById(i),cv=$('c'),hint=$('hint');
 const clamp=(x,a,b)=>x<a?a:x>b?b:x,mix=(a,b,t)=>a+(b-a)*t,smooth=(a,b,x)=>{x=clamp((x-a)/(b-a),0,1);return x*x*(3-2*x)};
 const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 if(!window.THREE){hint.textContent='не загрузилось, обнови страницу';throw new Error('three')}
@@ -96,25 +94,27 @@ KEYS2=[
  [81.2,1739,6,1.25,.98,35],[82.3,1740,5.9,1.25,1,35],[83.2,1740.5,5.9,1.25,.98,35],[84.5,1743,6.6,1.6,.7,36]];
 // облет вдвое быстрее, чем размечено выше. на застывшей ткани, такты 41–45, чуть спокойнее
 for(const K of[KEYS,KEYS2]){let p=K[0][1],a=p;for(const k of K){const d=k[1]-p;p=k[1];a+=d*(k[0]>41&&k[0]<=43?.9:k[0]>43&&k[0]<=45?1.2:k[0]>=9&&k[0]<=12.5?1.5:2);k[1]=a}}
-function camAt(p){const K=p>=at(67)-.04?KEYS2:KEYS,b=p/BAR+1,n=K.length;let i=0;while(i<n-2&&b>=K[i+1][0])i++;
+function camAt(p,h2=p>=at(67)-.04){const K=h2?KEYS2:KEYS,b=p/BAR+1,n=K.length;let i=0;while(i<n-2&&b>=K[i+1][0])i++;
   const A=K[i],B=K[i+1],h=B[0]-A[0],u=clamp((b-A[0])/h,0,1),u2=u*u,u3=u2*u,m=(q,e)=>{const l=K[Math.max(0,q-1)],o=K[Math.min(n-1,q+1)];return(o[e]-l[e])/(o[0]-l[0])};
   return[1,2,3,4,5].map(e=>(2*u3-3*u2+1)*A[e]+(u3-2*u2+u)*h*m(i,e)+(3*u2-2*u3)*B[e]+(u3-u2)*h*m(i+1,e))}
 // облет: крутится не камера, а зал вокруг нее, поэтому свет на ткани всегда стоит правильно
-let camC=[0,5.6,1.55,.93,30],azOff=0,kick=0,kickV=0,held=0,wasAt=0,yaw=0,bank=0,side=0,yaw0=0,idle=0;
+let camC=[0,5.6,1.55,.93,30],azOff=0,held=0,wasAt=0,yaw=0,bank=0,side=0,idle=0,vp=0,vv=0;
 function camStep(dt){
-  const c=camAt(pos),cut=wasAt<at(67)-.04&&pos>=at(67)-.04;
-  if(Math.abs(pos-wasAt)>.5){const o=camAt(wasAt);azOff+=o[0]-c[0]}   // перемотка и «с начала»: зал не прыгает
-  wasAt=pos;if(!touched||ended&&clock-endAt>4)idle+=dt*5;else{const o=azOff+idle;idle+=clamp(Math.round(o/30)*30-o,-dt*.6,dt*.6)}   // к финалу проем света встает ровно за ней
+  dt=Math.min(dt,.1);const h2=pos>=at(67)-.04,cut=(wasAt>=at(67)-.04)!==h2,d=pos-wasAt;
+  if(Math.abs(d)>.5){const a=camAt(vp,wasAt>=at(67)-.04)[0];vp+=d;azOff+=a-camAt(vp,h2)[0]}   // перемотка и «с начала»: зал не прыгает
+  wasAt=pos;
+  // камера едет не за лентой, а за ее сглаженным ходом: палец разгоняет песню рывками, камера набирает и теряет скорость плавно
+  if(cut){vp=pos+.7;vv=1}else for(let n=Math.ceil(dt/.017),h=dt/n,W=2.9;n--;){vv+=((pos+.7-vp)*W*W-2*W*vv)*h;vp+=vv*h}
+  // песня стоит: зал все равно медленно плывет, камера никогда не останавливается колом
+  const go=clamp(vv,0,1);if(!(touched&&!ended&&pos>=at(79)))idle+=dt*5*(1-go);{const o=azOff+idle;if(touched&&(!ended||clock-endAt<4))idle+=clamp(Math.round(o/30)*30-o,-dt*.6,dt*.6)}   // к финалу проем света встает ровно за ней
   // крутишь без остановки: камера поднимается и отъезжает. бросил: опускается обратно
-  held+=((touched&&!ended&&tape>.95?1:0)-held)*Math.min(1,dt*(tape>.95?.11:.7));
-  // каждый свайп слегка толкает и камеру
-  kickV+=(-kick*7-kickV*3.2)*dt;kick+=kickV*dt;
-  const w=smooth(3.4,4.4,c[1])*(pos>=at(67)-.04?.35:1)*held,t=[c[0]+azOff+idle,c[1]+w*.7,c[2]+w*.45,c[3]-w*.06,c[4]],k=cut||!touched&&!clock?1:Math.min(1,dt*7);
-  for(let i=1;i<5;i++)camC[i]+=(t[i]-camC[i])*k;camC[0]=cut||Math.abs(t[0]-camC[0])>300?t[0]:camC[0]+(t[0]-camC[0])*Math.min(1,dt*9);
+  held+=((touched&&!ended&&tape>.95?1:0)-held)*Math.min(1,dt*(tape>.95?.11:.35));
+  const c=camAt(vp,h2),w=smooth(3.4,4.4,c[1])*(h2?.35:1)*held,t=[c[0]+azOff+idle,c[1]+w*.7,c[2]+w*.45,c[3]-w*.06,c[4]],k=cut||!clock?1:Math.min(1,dt*7);
+  for(let i=1;i<5;i++)camC[i]+=(t[i]-camC[i])*k;camC[0]=t[0];
   // на вираже камера чуть заваливается, на общих планах фигура уходит с центра
-  const y1=(camC[0]+kick*13)*Math.PI/180,q=Math.min(1,dt*2.5);bank+=((cut?0:clamp((y1-yaw)/dt*.075,-.055,.055))-bank)*q;yaw=y1;side+=(Math.sin(yaw*.8)*.42*smooth(5,6.6,camC[1])*(pos>179?0:1)-side)*q}
+  const y1=camC[0]*Math.PI/180,q=Math.min(1,dt*1.4);bank+=((cut?0:clamp((y1-yaw)/dt*.06,-.045,.045))-bank)*q;yaw=y1;side+=(Math.sin(yaw*.8)*.42*smooth(5,6.6,camC[1])*(pos>179?0:1)-side)*q}
 // сила сцены: в «мой пируэт» чуть, в «танцуй» на полную, к падению гаснет
-let dn=0,open=0,fly=0,lift=0,dip=0;const UP=181.9;
+const LIGHT=[[120,.07],[121.12,1],[145.8,.35],[146.36,.14],[146.92,0],[148.0,1]];let ex=0,dn=0,open=0,fly=0,lift=0,dip=0;const UP=181.9;
 const force=()=>fly>0&&fly<2?1-fly/2:!touched||ended?0:pos>=at(75)&&pos<at(76)?.35:pos>=at(67)&&pos<at(81)?1-smooth(at(79),at(81),pos):pos>=at(49)&&pos<at(57)?.4:0;
 function script(dt){let k=0;while(k<SHOTS.length-1&&pos>=at(SHOTS[k+1][0])-(k==CUT-1?.04:.02))k++;
   shot=SHOTS[k];const b=shot[0],on=touched;
@@ -122,7 +122,7 @@ function script(dt){let k=0;while(k<SHOTS.length-1&&pos>=at(SHOTS[k+1][0])-(k==C
   const up=on&&(ended||pos>=UP);if(up)fly+=dt;else if(fly>0){fly=Math.min(.95,fly)-dt*1.15;if(fly<.02)fly=0}
   lift=fly>0?9.5*Math.pow(Math.min(fly,1.4),2.1):0;dip=on&&!up?.27*smooth(180.35,181.55,pos):up?.27:Math.max(0,dip-dt*.4);
   // «сам и выключил СВЕТ»: гаснет ровно на слове, остается слабый контур. возвращается на «и забыл». второй раз на «хочу видеть свет»
-  const off=on&&!ended&&pos>=119.16&&pos<121.46;ghost+=((off?.15:0)-ghost)*Math.min(1,dt*22);dark+=((off?.07:on&&!ended&&!shot[4]?1-smooth(145.8,147,pos):1)-dark)*Math.min(1,dt*22);return on?k:-1}
+  let g=1;if(on&&!ended)for(const l of LIGHT)if(pos>=l[0])g=l[1];ghost=g<.5&&pos<130?.15:0;dark=g;return on?k:-1}
 // плащ отмирает: поворот, накопленный за стоп-кадр, переносим в саму ткань
 function thaw(){const c=Math.cos(stil),s=Math.sin(stil);for(const A of[P,Q])for(let k=0;k<A.length;k+=3){const x=A[k],z=A[k+2];A[k]=x*c+z*s;A[k+2]=-x*s+z*c}angle+=stil;stil=0}
 const sag=y=>y-dip;
@@ -298,7 +298,7 @@ function hood(dt){const a=Math.min(1,Math.abs(omega)/RUN),acc=clamp((omega-hO)/d
   hSv+=((a+beat.v*.35-hS)*38-hSv*5)*dt;hS=clamp(hS+hSv*dt,-.4,1.6);hTv+=((omega*.022+acc*.016-hT)*42-hTv*5.5)*dt;hT=clamp(hT+hTv*dt,-.4,.4)}
 function build(){
   const ca=Math.cos(angle),sa=Math.sin(angle),W=NU+1;
-  body.rotation.y=angle+stil-yaw;body.visible=!fly;cloth.rotation.y=mir.rotation.y=stil-yaw;const st=fly>0?Math.min(.55,fly*1.1):0;cloth.scale.set(1-st*.45,1+st,1-st*.45);cloth.position.y=lift-st*1.1;mir.position.y=-lift;cloth.visible=lift<9;mir.visible=cloth.visible&&FX>1;
+  body.rotation.y=angle+stil-yaw+ex;body.visible=!fly;cloth.rotation.y=mir.rotation.y=stil-yaw+ex;const st=fly>0?Math.min(.55,fly*1.1):0;cloth.scale.set(1-st*.45,1+st,1-st*.45);cloth.position.y=lift-st*1.1;mir.position.y=-lift;cloth.visible=lift<9;mir.visible=cloth.visible&&FX>1;
   // волны по капюшону: край раскрывается на скорости, отстает на разгоне и качается сам
   for(let i=0;i<=NU;i++){const a=i/NU*6.28318;H1[i]=Math.sin(3*a-hC*2.3);H2[i]=Math.cos(3*a-hC*2.3);H3[i]=Math.sin(5*a+hC*3.1);H4[i]=Math.cos(5*a+hC*3.1)}
   for(let j=0;j<=TOPR;j++){const row=j/TOPR;prof(row,o3);const y0=o3[0],rx=o3[1],rz=o3[2],l=lean(y0),neck=0,fade=(1-smooth(.86,1,row))*smooth(.12,.4,row),tw=twist*(1.76-y0)*2.2;
@@ -392,7 +392,7 @@ float g=(h(floor(gl_FragCoord.xy/px.x)+t*61.)+h(floor(gl_FragCoord.xy/px.x*.5)+t
  uniforms:{a:{value:null},b:{value:null},rm:{value:null},t:{value:0},c:{value:0},asp:{value:1},ex:{value:1},pu:{value:0},li:{value:1},bt:{value:0},fx:{value:1},gh:{value:0},dk:{value:1},dn:{value:0},op:{value:0},ht:{value:0},rr:{value:0},ra:{value:0},cp:{value:new THREE.Vector3()},cx:{value:new THREE.Vector3()},cy:{value:new THREE.Vector3()},cz:{value:new THREE.Vector3()},px:{value:new THREE.Vector2(1,1)}},depthTest:false});
 const qs=new THREE.Scene(),quad=new THREE.Mesh(quadG,trail);quad.frustumCulled=false;qs.add(quad);
 let dead=false;
-function place(){const c=camC;cam.fov=c[4]*(1-(calm?0:.012*beat.v*(1-temp)));cam.position.set(0,c[2],c[1]);cam.lookAt(side,c[3],0);if(!calm)cam.rotateZ(bank);cam.updateProjectionMatrix()}
+function place(){const c=camC;cam.fov=c[4];cam.position.set(0,c[2],c[1]);cam.lookAt(side,c[3],0);if(!calm)cam.rotateZ(bank);cam.updateProjectionMatrix()}
 function size(){const w=Math.max(80,innerWidth),h=Math.max(80,innerHeight);dpr=DP();R.setPixelRatio(dpr);R.setSize(w,h,false);const W=Math.max(2,w*dpr|0),H=Math.max(2,h*dpr|0);[rtA,rtB,rtC,bA,bB,rtR].forEach(r=>r&&r.dispose());
   const o={type:THREE.HalfFloatType};rtA=new THREE.WebGLRenderTarget(W,H,{...o,samples:LOW?2:4});rtB=new THREE.WebGLRenderTarget(W,H,{...o,depthBuffer:false});rtC=new THREE.WebGLRenderTarget(W,H,{...o,depthBuffer:false});
   {const q=LOW?5:4,o2={...o,depthBuffer:false};bA=new THREE.WebGLRenderTarget(W/q|0,H/q|0,o2);bB=new THREE.WebGLRenderTarget(W/q|0,H/q|0,o2)}rtR=new THREE.WebGLRenderTarget(W*.75|0,H*.75|0,{depthBuffer:false});dustM.uniforms.h.value=H*1.9;
@@ -425,11 +425,11 @@ function draw(){place();
 // лупы по 8 тактов при 107 BPM, по краям файла повторы на 0.4 с, чтобы шов был чистым
 const LOOP=32*60/107,PAD=.4;let ac,keepOn,tape=0,gHot,gCold,lp,out,an,buf,srcs=[];
 const song=fetch('song.mp3').then(q=>{if(!q.ok)throw 0;return q.arrayBuffer()});song.catch(()=>{});
-const T0=+new URLSearchParams(location.search).get('t')||0;let dry=null,wet=null,full=null,node=null,rate=0,clk=0;
+const T0=+new URLSearchParams(location.search).get('t')||0;let apos=0,lag=0,dry=null,wet=null,full=null,node=null,rate=0,clk=0;
 function hush(){if(node){try{node.stop()}catch(e){}node.disconnect();node=null}}
-function play(p){if(!full||!ac)return;hush();pos=p;clk=ac.currentTime;rate=0;srcs=[1]}
+function play(p){if(!full||!ac)return;hush();pos=apos=p;clk=ac.currentTime;rate=0;srcs=[1]}
 // источник живет, только пока лента едет. на нуле скорости старые айфоны ведут себя по-разному
-function roll(v,t){if(!v){hush();return}if(node)return;node=ac.createBufferSource();node.buffer=full;node.playbackRate.value=v;node.connect(gHot);node.start(0,Math.min(pos,full.duration-.05))}
+function roll(v,t){if(!v){hush();return}if(node)return;node=ac.createBufferSource();node.buffer=full;node.playbackRate.value=v;node.connect(gHot);node.start(0,Math.min(apos,full.duration-.05))}
 function sound(){
   if(ac){if(ac.state!=='running')ac.resume().catch(()=>{});if(keepOn&&keepOn.paused&&!document.hidden)keepOn.play().catch(()=>{});return}
   try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}
@@ -448,7 +448,7 @@ function mixSound(dt){
   tape+=(goal-tape)*Math.min(1,dt*(goal>tape?6:16));if(!touched)tape=0;if(a<.02&&tape<.02)tape=0;
   if(!ac)return;const t=ac.currentTime,s=(q,v,k)=>q.setTargetAtTime(v,t,k);
   s(out.gain,.95*smooth(.015,.16,tape),.02);s(lp.frequency,900+19000*Math.pow(tape,1.4),.03);lp.Q.value=.5;
-  if(full){pos+=(t-clk)*rate;clk=t;rate=ended?0:tape>.985?1:tape<.02?0:tape;roll(rate,t);if(wet){const w=1-smooth(16.9,17.9,pos);s(dry.gain,1-w,.02);s(wet.gain,.9*w,.02)}if(node)s(node.playbackRate,rate,.02);if(!ended&&pos>=END){ended=true;endAt=clock;count()}}
+  if(full){const l=clamp(ac.outputLatency||ac.baseLatency||0,0,.35);lag+=(l-lag)*(lag?.02:1);apos+=(t-clk)*rate;clk=t;pos=Math.max(0,apos-lag);rate=ended?0:tape>.985?1:tape<.02?0:tape;roll(rate,t);if(wet){const w=1-smooth(16.9,17.9,pos);s(dry.gain,1-w,.02);s(wet.gain,.9*w,.02)}if(node)s(node.playbackRate,rate,.02);if(!ended&&pos>=END){ended=true;endAt=clock;count()}}
   if(an&&srcs.length&&!calm){an.getByteFrequencyData(buf);const e=(buf[1]+buf[2])/510*(1-temp)*tape;beat.v=Math.max(beat.v*.86,smooth(.72,.98,e))}
 }
 for(const e of['pointerdown','pointerup','touchend','click','keydown'])addEventListener(e,sound,{passive:true});
@@ -459,7 +459,6 @@ document.addEventListener('visibilitychange',()=>{if(!ac)return;if(document.hidd
 // держать палец бесполезно: через секунду после последнего движения начинается тейп-стоп
 const RUN=6.6,FACE=.42,COAST=1.1;let grab=null,dir=0,power=0,clock=0,lastPush=-9,plan=null;
 function push(d,k){ // d сторона, k сила 0..1
-  if(!calm)kickV-=d*k*2.4;
   if(d!==dir){power=Math.min(.35,omega*d>0?Math.abs(omega)/RUN:0);dir=d}else if(plan)power=Math.min(1,Math.abs(omega)/RUN);
   plan=null;power=Math.min(1,power+k);lastPush=clock}
 cv.addEventListener('pointerdown',e=>{if(e.button>0||grab&&!e.isPrimary)return;if(ended&&clock-endAt>3){ended=false;play(0)}grab={id:e.pointerId,x:e.clientX,d:0,run:0,gave:0};touched=true;cv.classList.add('on');st.swipes++;try{cv.setPointerCapture(e.pointerId)}catch(x){}});
@@ -501,17 +500,17 @@ function logic(dt){
   script(dt);const cold=touched&&!ended?shot[3]:0;if(cold!==tempGoal){frontFrom=tempGoal;tempGoal=cold;front=0}
   front=Math.min(9,front+dt*1.5);temp+=(tempGoal-temp)*Math.min(1,dt*4.2);
   hint.style.opacity=touched&&(Math.abs(omega)>1.2||!ended&&pos>=at(80)&&tape>.5||ended&&clock-endAt<3)?0:1;
-  {const e=touched&&fly>.55,o=touched&&full&&(ended||tape>.5&&(pos>174.9||LONE.some(l=>pos>l[0]&&pos<l[0]+3.4)))?1:0;if(ph.on!==o+e*2){ph.on=o+e*2;ph.style.opacity=o;ph.classList.toggle('end',e);hint.classList.toggle('up',e)}}
   {const f=x=>(x/60|0)+':'+String(x%60|0).padStart(2,'0'),d=touched&&full&&!ended?f(pos)+' / 3:08':'';if($('date').textContent!==d)$('date').textContent=d}
   if(touched&&!full&&ac)hint.textContent='загружается';else if(hint.textContent==='загружается')hint.textContent='раскрути, чтобы услышать';
-  lit+=((touched?ended?1:Math.max(tape,smooth(.4,4.5,Math.abs(omega))*.55):.3+.5*smooth(.5,4,Math.abs(omega)))*(touched?ended?.8:shot[4]?Math.max(.12,shot[4]):pos>147.2?1:.12:1)-lit)*Math.min(1,dt*(dir?7:4));spinA+=omega*dt*.55*(1+1.4*dn);dn+=(force()-dn)*Math.min(1,dt*(force()>dn?9:pos<at(77)?5:2));wt+=dt;camStep(dt);people(dt);
+  lit+=((touched?ended?1:Math.max(tape,smooth(.4,4.5,Math.abs(omega))*.55):.3+.5*smooth(.5,4,Math.abs(omega)))*(touched?ended?.8:shot[4]?Math.max(.12,shot[4]):pos>147.2?1:.12:1)-lit)*Math.min(1,dt*(dir?7:4));spinA+=omega*dt*.55*(1+1.4*dn);dn+=(force()-dn)*Math.min(1,dt*(force()>dn?9:pos<at(77)?5:2));wt+=dt;
 }
 function tick(dt){logic(dt);if(!frozen){dance(dt);hood(dt)}const n=subs,h=1/60/n;normalsSim();if(!frozen){for(let i=0;i<n;i++)sim(h);iron(.7);if(sink>0){const c=sag(1.31)+.16*sink;for(let k=N*6;k<P.length;k+=3){const q=c+.07*sink*Math.sin(P[k]*7+P[k+2]*5),e=P[k+1]-q;if(e>0){P[k+1]-=e;Q[k+1]-=e}}}}
   // если ткань все-таки разлетелась, тихо надеть заново
   let sum=0,far=0;for(let k=0;k<P.length;k++){sum+=P[k];if(P[k]>far)far=P[k];else if(-P[k]>far)far=-P[k]}if(!(sum-sum===0)||far>3){if(!(angle-angle===0))angle=omega=want=0;reset();fixes++}mixSound(dt);countStep()}
-let last=0,acc=0,slow=0,fr=0,STEP=0;
+function view(dt){camStep(dt);people(dt)}
+let vd=0,last=0,acc=0,slow=0,fr=0,STEP=0;
 const res=x=>()=>{DQ=x;size()},STEPS=[res(.8),res(.66),()=>{FX=2;satin.sheen=0;satin.needsUpdate=true},()=>{crowdN=16},()=>{FX=1},()=>{subs=1},()=>{iters=3},res(.55),()=>{FX=0;R.shadowMap.enabled=false;shp.visible=false},res(.45)];
-function loop(t){requestAnimationFrame(loop);if(dead||document.hidden)return;const d=Math.min(.05,(t-last)/1000||.016);last=t;acc+=d;let n=0;while(acc>=1/60-.003&&n<2){tick(1/60);acc-=1/60;n++}if(acc>.05)acc=0;if(n){build();draw()}
+function loop(t){requestAnimationFrame(loop);if(dead||document.hidden)return;const d=Math.min(.05,(t-last)/1000||.016);last=t;acc+=d;vd+=d;let n=0;while(acc>=1/60-.003&&n<2){tick(1/60);acc-=1/60;n++}if(acc>.05)acc=0;if(n){view(vd);vd=0;ex=(frozen?.16:1)*omega*acc;build();draw()}
   // слабый телефон: сначала меньше пикселей, потом проще ткань
   fr++;slow=slow*.96+d*.04;if(fr>50&&slow>.0205&&STEP<STEPS.length){fr=0;slow=.016;STEPS[STEP++]();draw()}}
 // на телефоне звук разрешен только после обычного тапа, свайп не считается
