@@ -44,7 +44,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
 {const tg=(n,p)=>{try{const j=JSON.stringify(p||{});if(window.TelegramWebviewProxy)TelegramWebviewProxy.postEvent(n,j);else if(parent!==window)parent.postMessage(JSON.stringify({eventType:n,eventData:p||{}}),'https://web.telegram.org')}catch(e){}};
 tg('web_app_ready');
 // вышла новая версия, а телеграм показывает сохраненную: один раз открыть свежую
-try{fetch('ver.txt?'+Date.now(),{cache:'no-store'}).then(q=>q.ok?q.text():'').then(v=>{v=v.trim();if(/^\d+$/.test(v)&&+v>8&&!location.search.includes('v='+v))location.replace(location.pathname+'?v='+v+location.hash)}).catch(()=>{})}catch(e){}
+try{fetch('ver.txt?'+Date.now(),{cache:'no-store'}).then(q=>q.ok?q.text():'').then(v=>{v=v.trim();if(/^\d+$/.test(v)&&+v>9&&!location.search.includes('v='+v))location.replace(location.pathname+'?v='+v+location.hash)}).catch(()=>{})}catch(e){}
 tg('web_app_expand');tg('web_app_setup_swipe_behavior',{allow_vertical_swipe:false});tg('web_app_set_header_color',{color:'#1a0305'});tg('web_app_set_background_color',{color:'#1a0305'})}
 const $=i=>document.getElementById(i),cv=$('c'),hint=$('hint');
 const clamp=(x,a,b)=>x<a?a:x>b?b:x,mix=(a,b,t)=>a+(b-a)*t,smooth=(a,b,x)=>{x=clamp((x-a)/(b-a),0,1);return x*x*(3-2*x)};
@@ -55,10 +55,11 @@ if(!window.THREE){hint.textContent='не загрузилось, обнови с
 const LOW=matchMedia('(pointer:coarse)').matches||innerWidth<500;   // телефон: легче ткань и меньше пикселей
 let angle=.5,want=calm?0:4.6,omega=want,temp=0,tempGoal=0,twist=0,front=9,frontFrom=0;   // omega>0 вправо = горячее, <0 влево = холодное
 const BAR=240/107,END=187.2,at=b=>(b-1)*BAR;let pos=0,ended=false,endAt=0,frozen=false,stil=0,sink=0,dark=1,shot=null;
-const HOME=[0,1.55,5.6,0,.93,0,30],LOWC=[.8,.2,2.2,0,.17,0,26],LOW2=[-.8,.2,2.2,0,.17,0,26];
+const HOME=[0,1.55,5.6,0,.93,0,30],LOWC=[.8,.3,2.6,0,.15,0,19];
 const SHOTS=[ // такт, A, B, холод, свет, склейка (только из темноты). между планами камера плывет такт
  [1,HOME,[0,1.52,5.2,0,.96,0,30],0,.34],[5,[0,1.52,5.2,0,.96,0,30],[0,1.5,4.5,0,1,0,30],0,.6],
- [9,LOWC,[.6,.24,2.3,0,.2,0,27],0,.75],
+ [9,LOWC,[.3,.32,2.7,0,.16,0,19],0,.75],
+ [14,[-.9,1.15,4.4,0,1,0,31],[.5,1.25,4.2,0,1,0,31],0,.8],
  [21,[.4,1.2,3.2,0,1.1,0,30],[.2,1.5,3.6,0,1.15,0,32],0,.8],
  [29,[-.8,1.2,5.4,0,.95,0,31],[.4,1.2,5.4,0,.95,0,31],0,1],
  [33,[0,.62,3.5,0,-.3,0,36],[0,.5,3.1,0,-.22,0,36],0,1],   // 1:12 отражение
@@ -66,7 +67,7 @@ const SHOTS=[ // такт, A, B, холод, свет, склейка (толь�
  [41,[0,1.25,4.4,0,1,0,30],[0,1.15,3.7,0,1,0,30],1,.75],
  [45,[0,1.2,4.9,0,.95,0,30],[0,1.4,5.6,0,.93,0,30],1,1],
  [49,HOME,[0,1.5,5.1,0,.93,0,30],0,1],
- [52,[.9,1.05,3.9,0,.62,0,32],[-.5,1.05,3.7,0,.62,0,32],0,1],
+ [52,[1,1.05,4.6,0,.86,0,32],[-.6,1.05,4.4,0,.86,0,32],0,1],
  [57,[.3,1.45,3.7,0,1.15,0,30],[0,1.45,3.5,0,1.15,0,30],1,.95],
  [59,[-.3,1.3,4.6,0,1,0,30],HOME,0,1],
  [61,HOME,[0,1.5,6.2,0,.95,0,30],0,.4],
@@ -88,7 +89,8 @@ function script(dt){let k=0;while(k<SHOTS.length-1&&pos>=at(SHOTS[k+1][0])-.02)k
   shot=SHOTS[k];const b=shot[0],on=touched;
   const fz=on&&!ended&&b===41;if(fz&&!frozen)stil=0;if(!fz&&frozen)thaw();frozen=fz;if(frozen)stil+=omega*dt*.16;
   const fall=on&&(ended||pos>=181.1);sink=fall?ended?1:Math.pow(clamp((pos-181.1)/.87,0,1),2.2):Math.max(0,sink-dt*1.6);
-  dark+=((on&&!ended&&!shot[4]?1-smooth(145.8,147,pos):1)-dark)*Math.min(1,dt*22);return on?k:-1}
+  // «сам и выключил СВЕТ»: гаснет ровно на слове, остается слабый контур. возвращается на «и забыл». второй раз на «хочу видеть свет»
+  const off=on&&!ended&&pos>=119.16&&pos<121.46;dark+=((off?.07:on&&!ended&&!shot[4]?1-smooth(145.8,147,pos):1)-dark)*Math.min(1,dt*22);return on?k:-1}
 // плащ отмирает: поворот, накопленный за стоп-кадр, переносим в саму ткань
 function thaw(){const c=Math.cos(stil),s=Math.sin(stil);for(const A of[P,Q])for(let k=0;k<A.length;k+=3){const x=A[k],z=A[k+2];A[k]=x*c+z*s;A[k+2]=-x*s+z*c}angle+=stil;stil=0}
 const sag=y=>sink?mix(y,.03+.17*Math.pow(clamp((y-1.3)/.45,0,1),.7),sink):y;
@@ -97,7 +99,7 @@ const FULL=4.2,MAXW=10.5;
 
 /* ---------- сцена ---------- */
 let R;try{R=new THREE.WebGLRenderer({canvas:cv,antialias:false,powerPreference:'high-performance'})}catch(e){hint.textContent='открой в обычном браузере, тут нет 3d';throw e}
-let dpr=1,DQ=1;const DP=()=>Math.min(devicePixelRatio||1,LOW?1.5:2,Math.sqrt((LOW?1.1e6:2.3e6)/(Math.max(80,innerWidth)*Math.max(80,innerHeight))))*DQ;
+let dpr=1,DQ=1;const LM=new Float32Array(112).fill(.7);const DP=()=>Math.min(devicePixelRatio||1,LOW?1.5:2,Math.sqrt((LOW?1.1e6:2.3e6)/(Math.max(80,innerWidth)*Math.max(80,innerHeight))))*DQ;
 R.shadowMap.enabled=true;R.shadowMap.type=LOW?THREE.PCFShadowMap:THREE.PCFSoftShadowMap;R.shadowMap.autoUpdate=false;
 R.setClearColor(0,0);const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(30,1,.1,40);
 
@@ -165,7 +167,7 @@ function normalsSim(){for(let j=0;j<M;j++){const u=(j?j-1:0)*N,d=(j<M-1?j+1:j)*N
 let pull=0,iters=5,subs=2,wind=0,fixes=0;const WV=new Float32Array(N);
 // тело и пол. слои складок садятся на разную глубину, чтобы ткань не мерцала
 function bodyHit(ca,sa,dt){
-  for(let j=2;j<M;j++){const top=1.338-j*SEG*.24;for(let i=0;i<N;i++){const k=(j*N+i)*3;
+  for(let j=2;j<M;j++){for(let i=0;i<N;i++){const k=(j*N+i)*3,top=1.338-j*SEG*LM[i];
     if(P[k+1]>top)P[k+1]=mix(P[k+1],top,.6);
     const y=P[k+1],px=P[k],pz=P[k+2];
     if(sink<.02&&y<1.36&&px*px+pz*pz<.075){const lx=px*ca-pz*sa,lz=px*sa+pz*ca,h=clamp(y/1.34,0,1),rx=h>.78?mix(.135,.212,(h-.78)/.22):h>.6?mix(.168,.135,(h-.6)/.18):mix(.15,.168,h/.6),rz=h>.78?mix(.115,.134,(h-.78)/.22):h>.6?mix(.146,.115,(h-.6)/.18):mix(.155,.146,h/.6);
@@ -260,7 +262,7 @@ const HOOD=(t=>{const b=atob(t),u=new Uint8Array(b.length);for(let i=0;i<b.lengt
 const HB=new Float32Array((TOPR+1)*(NU+1)*3);for(let j=0;j<=TOPR;j++)for(let i=0;i<=NU;i++){const hr=j/TOPR*56,h0=Math.min(55,hr|0),hf=hr-h0,hc=(i%NU)/NU*112,c0=hc|0,cf=hc-c0,c1=(c0+1)%112;for(let e=0;e<3;e++){const a=h0*336+e,b=a+336;HB[(j*(NU+1)+i)*3+e]=((HOOD[a+c0*3]*(1-cf)+HOOD[a+c1*3]*cf)*(1-hf)+(HOOD[b+c0*3]*(1-cf)+HOOD[b+c1*3]*cf)*hf)*1e-4}}
 const H1=new Float32Array(NU+1),H2=new Float32Array(NU+1),H3=new Float32Array(NU+1),H4=new Float32Array(NU+1);
 let hS=0,hSv=0,hT=0,hTv=0,hA=0,hC=0,hO=0;
-function hood(dt){const a=Math.min(1,Math.abs(omega)/RUN),acc=clamp((omega-hO)/dt,-30,30);hO=omega;hA+=(a-hA)*Math.min(1,dt*3);hC+=dt*(.5+hA*.9);
+function hood(dt){const a=Math.min(1,Math.abs(omega)/RUN),acc=clamp((omega-hO)/dt,-30,30);hO=omega;for(let i=0;i<N;i++)LM[i]=.69+.035*Math.sin(i/N*12.566-hC*1.7)+.025*Math.sin(i/N*18.85+hC*2.6);hA+=(a-hA)*Math.min(1,dt*3);hC+=dt*(.5+hA*.9);
   hSv+=((a+beat.v*.35-hS)*38-hSv*5)*dt;hS=clamp(hS+hSv*dt,-.4,1.6);hTv+=((omega*.022+acc*.016-hT)*42-hTv*5.5)*dt;hT=clamp(hT+hTv*dt,-.4,.4)}
 function build(){
   const ca=Math.cos(angle),sa=Math.sin(angle),W=NU+1;
@@ -295,14 +297,16 @@ function build(){
 /* ---------- отражение, толпа, пыль ---------- */
 const mirM=satin.clone();mirM.transparent=true;mirM.opacity=.2;mirM.depthWrite=false;mirM.normalMap=null;const mir=new THREE.Mesh(geo,mirM);mir.scale.y=-1;mir.frustumCulled=false;mir.renderOrder=2;scene.add(mir);
 const MAXC=LOW?26:44,cg=new THREE.BufferGeometry();{for(const a of['position','normal','color','uv'])cg.setAttribute(a,geo.attributes[a]);const rows=[];for(let j=0;j<TOPR;j+=6)rows.push(j);for(let j=TOPR;j<=NV;j+=2)rows.push(j);const ix=[],S=3;for(let q=0;q<rows.length-1;q++)for(let i=0;i+S<=NU;i+=S){const a=rows[q]*(NU+1)+i,b=a+S,c=rows[q+1]*(NU+1)+i,e=c+S;ix.push(a,b,c,b,e,c)}cg.setIndex(ix)}
-const crowd=new THREE.InstancedMesh(cg,satin,MAXC);const inn={value:1};satin.onBeforeCompile=h=>{h.uniforms.inn=inn;h.vertexShader=h.vertexShader.replace('#include <common>','#include <common>\nvarying float vF;').replace('#include <begin_vertex>','#include <begin_vertex>\nvF=1.;\n#ifdef USE_INSTANCING_COLOR\nvF=instanceColor.r;\n#endif');h.fragmentShader=h.fragmentShader.replace('#include <common>','#include <common>\nvarying float vF;uniform float inn;').replace('#include <opaque_fragment>','#include <opaque_fragment>\nfloat ik=gl_FrontFacing?1.:inn;gl_FragColor=vec4(gl_FragColor.rgb*vF*ik,min(1.,vF*2.2)*ik);')};crowd.frustumCulled=false;crowd.count=0;scene.add(crowd);
+const crowd=new THREE.InstancedMesh(cg,satin,MAXC);const inn={value:1};satin.onBeforeCompile=h=>{h.uniforms.inn=inn;h.uniforms.hall=hall;h.vertexShader=h.vertexShader.replace('#include <common>','#include <common>\nvarying float vF,vH;uniform float hall;').replace('#include <begin_vertex>','#include <begin_vertex>\nvF=1.;vH=1.;\n#ifdef USE_INSTANCING_COLOR\nvF=instanceColor.r;vH=hall;\n#endif');h.fragmentShader=h.fragmentShader.replace('#include <common>','#include <common>\nvarying float vF,vH;uniform float inn;').replace('#include <opaque_fragment>','#include <opaque_fragment>\nfloat ik=gl_FrontFacing?1.:inn;gl_FragColor=vec4(gl_FragColor.rgb*vF*ik*vH,min(1.,vF*2.2)*ik*vH);')};crowd.frustumCulled=false;crowd.count=0;scene.add(crowd);
 const spots=[];{let s=7;const rnd=()=>(s=(s*16807)%2147483647)/2147483647;for(let z=-6;z<=1;z++)for(let x=-3;x<=3;x++)if(x||z)spots.push([(x+(z&1)*.5)*1.72+(rnd()-.5)*.4,z*1.55+(rnd()-.5)*.4,rnd()*6.283,.94+.12*rnd()]);
  spots.sort((a,b)=>Math.hypot(a[0],a[1]*.8)-Math.hypot(b[0],b[1]*.8));spots.length=Math.min(spots.length,MAXC)}
 let heat=0,born=0,popAt=0,gone=0,from=0;const fallen=new Float32Array(MAXC),cc=new THREE.Color(1,1,1);for(let i=0;i<MAXC;i++)crowd.setColorAt(i,cc);let crowdOK=true;const age=new Float32Array(MAXC),cm=new THREE.Matrix4(),cq=new THREE.Quaternion(),cu=new THREE.Vector3(0,1,0),cp=new THREE.Vector3(),cs=new THREE.Vector3();
 spots.length=0;for(const[z,xs]of[[.1,[2.75,5.2]],[-1.8,[1.85,4.1]],[-3.4,[.95,3.05,5.4]],[-5,[0,2.1,4.3,6.6]],[-6.6,[1.1,3.3,5.6]]])for(const x of xs)for(const g of x?[1,-1]:[1]){const h=Math.sin(x*37.7*g+z*11.3);spots.push([x*g+h*.16,z+h*.3,h*3,.97+.05*Math.sin(h*9)])}
 spots.sort((a,b)=>Math.hypot(a[0],a[1])-Math.hypot(b[0],b[1]));spots.length=Math.min(spots.length,MAXC);let crowdN=spots.length;
+const hall={value:0};
 function people(dt){pull=0;const on=touched&&pos>=at(67)&&(ended||tape>.9||pos>=at(80)),n=on?Math.min(crowdN,2+2*Math.floor((pos-at(67))/BAR*4)):0;born=0;
-  for(let i=0;i<spots.length;i++){age[i]=clamp(age[i]+(i<n?dt*3.2:-dt/(.7+.05*i)),0,1);if(!age[i])continue;const s=spots[i],e=(1-Math.pow(1-age[i],3)),g=(i<n?e:smooth(0,1,age[i]))*mix(1,.5,clamp(-s[1]/6.6,0,1));
+  hall.value=clamp(hall.value+(n?dt*5:-dt/.8),0,1);
+  for(let i=0;i<spots.length;i++){if(!hall.value)age[i]=0;else if(i<n)age[i]=Math.min(1,age[i]+dt*3.2);if(!age[i])continue;const s=spots[i],e=(1-Math.pow(1-age[i],3)),g=e*mix(1,.5,clamp(-s[1]/6.6,0,1));
     crowd.setMatrixAt(born,cm.compose(cp.set(s[0],0,s[1]),cq.setFromAxisAngle(cu,s[2]),cs.set(mix(.8,1,e)*s[3],s[3],mix(.8,1,e)*s[3])));crowd.setColorAt(born++,cc.setRGB(g,g,g))}
   crowd.count=born;crowd.instanceMatrix.needsUpdate=true;crowd.instanceColor.needsUpdate=true}
 const DN=LOW?620:1400,dg=new THREE.BufferGeometry();{const p=new Float32Array(DN*3),q=new Float32Array(DN*3);for(let i=0;i<DN;i++){p[i*3]=.4+Math.random()*3.4;p[i*3+1]=Math.random()*3;p[i*3+2]=Math.random()*6.283;for(let k=0;k<3;k++)q[i*3+k]=Math.random()}dg.setAttribute('position',new THREE.BufferAttribute(p,3));dg.setAttribute('q',new THREE.BufferAttribute(q,3))}
@@ -340,7 +344,7 @@ function size(){const w=Math.max(80,innerWidth),h=Math.max(80,innerHeight);dpr=D
 let rs=0;addEventListener('resize',()=>{clearTimeout(rs);rs=setTimeout(()=>{size();draw()},80)});size();
 // видеокарта отвалилась (бывает после долгого сна телефона): просто начать заново
 cv.addEventListener('webglcontextlost',e=>{e.preventDefault();dead=true});cv.addEventListener('webglcontextrestored',()=>location.reload());
-let shade=0,dressK=null;
+let shade=0;
 function draw(){place();
   const k=temp;
   const e=.38+.62*lit;
@@ -350,11 +354,11 @@ function draw(){place();
   satin.envMap=k<.5?envHot:envCold;satin.envMapIntensity=mix(.42,.16,k)*e*(1+beat.v*.2);dressM.envMap=satin.envMap;dressM.color.setRGB(mix(.1,.5,k),mix(.001,.52,k),mix(.003,.56,k));
   satin.specularColor.setRGB(1,mix(.36,1,k),mix(.34,1,k));satin.sheenColor.setRGB(mix(.5,.35,k),mix(.02,.36,k),mix(.03,.4,k));satin.roughness=mix(.38,.42,k);satin.metalness=mix(.55,.12,k);
   mirM.envMap=satin.envMap;mirM.envMapIntensity=satin.envMapIntensity;mirM.roughness=satin.roughness;mirM.metalness=satin.metalness;mirM.specularColor.copy(satin.specularColor);mir.visible=FX>1&&pull<.6;mirM.opacity=.2*(1-pull);
-  inn.value=touched?smooth(.3,.8,cam.position.y):1;
-  if(body.userData.d){if(!dressK)dressK=new THREE.MeshBasicMaterial({color:0});body.userData.d.material=touched?dressK:dressM;}
+  inn.value=touched?smooth(.8,1.1,cam.position.y):1;
+  if(body.userData.d)body.userData.d.visible=false;
   dust.visible=FX>0;dustM.uniforms.t.value=wt;dustM.uniforms.sp.value=spinA;dustM.uniforms.c.value.setRGB(mix(1,.8,k),mix(.3,.9,k),mix(.22,1,k)).multiplyScalar((.25+.9*lit)*(1+3.2*dn));dustM.uniforms.en.value=dn;
   shade++;if(!LOW||shade&1)R.shadowMap.needsUpdate=true;R.setRenderTarget(rtA);R.render(scene,cam);
-  trail.uniforms.a.value=rtA.texture;trail.uniforms.b.value=rtB.texture;trail.uniforms.k.value=calm?0:clamp(Math.abs(omega)/9,0,1)*(touched?.2*smooth(.45,1.1,cam.position.y):.46);quad.material=trail;R.setRenderTarget(rtC);R.render(qs,quadCam);
+  trail.uniforms.a.value=rtA.texture;trail.uniforms.b.value=rtB.texture;trail.uniforms.k.value=calm?0:clamp(Math.abs(omega)/9,0,1)*(touched?.12*smooth(.45,1.1,cam.position.y):.46);quad.material=trail;R.setRenderTarget(rtC);R.render(qs,quadCam);
   [rtB,rtC]=[rtC,rtB];if(FX>1){blurM.uniforms.a.value=rtB.texture;blurM.uniforms.th.value=.8;blurM.uniforms.d.value.set(1.2/bA.width,0);quad.material=blurM;R.setRenderTarget(bA);R.render(qs,quadCam);blurM.uniforms.a.value=bA.texture;blurM.uniforms.th.value=0;blurM.uniforms.d.value.set(0,1.2/bA.height);R.setRenderTarget(bB);R.render(qs,quadCam);blurM.uniforms.a.value=bB.texture;blurM.uniforms.d.value.set(1.9/bA.width,0);R.setRenderTarget(bA);R.render(qs,quadCam)}
   {const u=film.uniforms;u.a.value=rtB.texture;u.b.value=bA.texture;u.fx.value=FX>1?.9:0;u.c.value=k;u.dk.value=dark;{const q=Math.max(0,(pos-at(1))/BAR*4),f=q%1,one=(q|0)%4===0,b=(q%4)/4,ty=Math.tan(cam.fov*Math.PI/360),E=cam.matrixWorld.elements;
     u.dn.value=FX>0&&!calm?dn:0;u.ht.value=Math.exp(-f*3.2)*(one?1:.55);u.op.value=dn<.01?0:Math.max(0,dn-.4)/.6*(1.1+.5*smooth(at(67),at(75),pos))+dn*.12*Math.exp(-f*3.2);u.rr.value=.5+b*9;u.ra.value=dn*.55*Math.pow(1-b,1.6);
@@ -365,7 +369,7 @@ function draw(){place();
 // лупы по 8 тактов при 107 BPM, по краям файла повторы на 0.4 с, чтобы шов был чистым
 const LOOP=32*60/107,PAD=.4;let ac,keepOn,tape=0,gHot,gCold,lp,out,an,buf,srcs=[];
 const song=fetch('song.mp3').then(q=>{if(!q.ok)throw 0;return q.arrayBuffer()});song.catch(()=>{});
-const T0=+new URLSearchParams(location.search).get('t')||0;let full=null,node=null,rate=0,clk=0;
+const T0=+new URLSearchParams(location.search).get('t')||0;let dry=null,wet=null,full=null,node=null,rate=0,clk=0;
 function hush(){if(node){try{node.stop()}catch(e){}node.disconnect();node=null}}
 function play(p){if(!full||!ac)return;hush();pos=p;clk=ac.currentTime;rate=0;srcs=[1]}
 // источник живет, только пока лента едет. на нуле скорости старые айфоны ведут себя по-разному
@@ -379,7 +383,7 @@ function sound(){
   ac=new(window.AudioContext||window.webkitAudioContext)();ac.resume().catch(()=>{});if(keepOn)keepOn.play().catch(()=>{});
   gHot=ac.createGain();gCold=ac.createGain();lp=ac.createBiquadFilter();lp.type='lowpass';lp.Q.value=.9;lp.frequency.value=200;out=ac.createGain();out.gain.value=0;gCold.gain.value=0;
   an=ac.createAnalyser();an.fftSize=512;an.smoothingTimeConstant=.3;buf=new Uint8Array(256);
-  gHot.connect(lp);gCold.connect(lp);lp.connect(out);out.connect(ac.destination);gHot.connect(an);
+  gHot.connect(lp);gCold.connect(lp);if(LOW){dry=ac.createGain();wet=ac.createGain();wet.gain.value=0;const h=ac.createBiquadFilter(),c=ac.createDynamicsCompressor();h.type='highshelf';h.frequency.value=350;h.gain.value=8;c.threshold.value=-10;c.knee.value=4;c.ratio.value=12;c.attack.value=.003;c.release.value=.15;lp.connect(dry);dry.connect(out);lp.connect(h);h.connect(c);c.connect(wet);wet.connect(out)}else lp.connect(out);out.connect(ac.destination);gHot.connect(an);
   song.then(b=>new Promise((y,n)=>ac.decodeAudioData(b,y,n))).then(b=>{full=b;play(T0)}).catch(()=>{hint.textContent='звук не загрузился, обнови страницу';hint.style.opacity=1});
 }
 // лента: держишь и крутишь, скорость ровная. отпустил, лента тормозит вместе с фигурой до полной остановки
@@ -388,7 +392,7 @@ function mixSound(dt){
   tape+=(goal-tape)*Math.min(1,dt*(goal>tape?6:16));if(!touched)tape=0;if(a<.02&&tape<.02)tape=0;
   if(!ac)return;const t=ac.currentTime,s=(q,v,k)=>q.setTargetAtTime(v,t,k);
   s(out.gain,.95*smooth(.015,.16,tape),.02);s(lp.frequency,900+19000*Math.pow(tape,1.4),.03);lp.Q.value=.5;
-  if(full){pos+=(t-clk)*rate;clk=t;rate=ended?0:tape>.985?1:tape<.02?0:tape;roll(rate,t);if(node)s(node.playbackRate,rate,.02);if(!ended&&pos>=END){ended=true;endAt=clock;count()}}
+  if(full){pos+=(t-clk)*rate;clk=t;rate=ended?0:tape>.985?1:tape<.02?0:tape;roll(rate,t);if(wet){const w=1-smooth(16.9,17.9,pos);s(dry.gain,1-w,.02);s(wet.gain,.9*w,.02)}if(node)s(node.playbackRate,rate,.02);if(!ended&&pos>=END){ended=true;endAt=clock;count()}}
   if(an&&srcs.length&&!calm){an.getByteFrequencyData(buf);const e=(buf[1]+buf[2])/510*(1-temp)*tape;beat.v=Math.max(beat.v*.86,smooth(.72,.98,e))}
 }
 for(const e of['pointerdown','pointerup','touchend','click','keydown'])addEventListener(e,sound,{passive:true});
