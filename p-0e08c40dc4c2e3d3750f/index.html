@@ -46,7 +46,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
 {const tg=(n,p)=>{try{const j=JSON.stringify(p||{});if(window.TelegramWebviewProxy)TelegramWebviewProxy.postEvent(n,j);else if(parent!==window)parent.postMessage(JSON.stringify({eventType:n,eventData:p||{}}),'https://web.telegram.org')}catch(e){}};
 tg('web_app_ready');
 // вышла новая версия, а телеграм показывает сохраненную: один раз открыть свежую
-try{fetch('ver.txt?'+Date.now(),{cache:'no-store'}).then(q=>q.ok?q.text():'').then(v=>{v=v.trim();if(/^\d+$/.test(v)&&+v>11&&!location.search.includes('v='+v))location.replace(location.pathname+'?v='+v+location.hash)}).catch(()=>{})}catch(e){}
+try{fetch('ver.txt?'+Date.now(),{cache:'no-store'}).then(q=>q.ok?q.text():'').then(v=>{v=v.trim();if(/^\d+$/.test(v)&&+v>12&&!location.search.includes('v='+v))location.replace(location.pathname+'?v='+v+location.hash)}).catch(()=>{})}catch(e){}
 tg('web_app_expand');tg('web_app_setup_swipe_behavior',{allow_vertical_swipe:false});tg('web_app_set_header_color',{color:'#1a0305'});tg('web_app_set_background_color',{color:'#1a0305'})}
 const $=i=>document.getElementById(i),cv=$('c'),hint=$('hint'),ph=$('ph');
 const clamp=(x,a,b)=>x<a?a:x>b?b:x,mix=(a,b,t)=>a+(b-a)*t,smooth=(a,b,x)=>{x=clamp((x-a)/(b-a),0,1);return x*x*(3-2*x)};
@@ -83,33 +83,34 @@ const SHOTS=[ // такт, A, B, холод, свет, склейка (толь�
 const CUT=SHOTS.findIndex(s=>s[0]===67);
 // такт, облет в градусах, дальность, высота, куда смотрит, угол. между точками плавная кривая, остановок нет
 const KEYS=[
- [1,0,5.6,1.55,.93,30],[3.2,26,5,1.15,.95,30],[5.5,62,4.7,.75,1,31],[8,100,4.2,.6,.8,30],
+ [1,0,5.6,1.55,.93,30],[3.2,26,5,1.15,.95,30],[5.5,62,4.9,.42,1.06,33],[8,100,4.3,.5,.85,31],
  [9.6,128,2.75,.3,.17,21],[12.4,170,2.8,.3,.2,21],[14.6,205,4.3,.8,1,31],[17.5,248,4.6,1.5,.92,31],
  [21,300,4.4,1.75,.86,31],[25,352,5.3,2.35,.76,32],[29,412,5.3,1.5,.93,31],[31.5,440,4.8,.8,.7,32],
- [33.5,462,3.5,.6,-.25,36],[36,492,3.3,.5,-.2,36],[38,536,5.6,1,.98,33],[40,590,4.8,1.75,.9,31],
+ [33.5,462,3.5,.6,-.25,36],[36,492,3.3,.5,-.2,36],[38,536,5.6,.55,1.06,34],[40,590,4.8,1.75,.9,31],
  [41,622,4.4,1.45,.95,31],[43,775,4.3,.9,1,31],[45,925,4.7,1.5,.93,31],
- [47,972,5.3,.8,1,32],[49,1025,4.9,1.1,.96,31],[51.5,1090,5.2,2,.84,32],[54,1165,6.4,2.7,.72,34],[56.5,1235,4.9,1.6,.92,31],
+ [47,972,5.4,.4,1.1,34],[49,1025,4.9,1.1,.96,31],[51.5,1090,5.2,2,.84,32],[54,1160,6.4,2.6,.74,34],[55.2,1168,6.2,2.45,.76,34],[56.8,1235,4.9,1.6,.92,31],
  [58.5,1290,4.2,1.1,.98,31],[61,1335,5.4,1.6,.93,31],[63.5,1362,5,1.4,.95,30],[66.4,1384,4.2,1.3,1,29]],
 KEYS2=[
- [66.98,1440,4,.9,1.02,32],[68.5,1468,5,1,1,34],[70.5,1512,6.6,1.9,.92,36],[73,1580,7.2,2.7,.8,38],
- [75,1636,5.8,1.5,.95,37],[76.6,1672,5.2,.9,1,37],[78.5,1732,7,2.5,.84,37],[80.2,1772,7.2,2.2,.86,36],
- [81.4,1790,5.8,1.35,.86,34],[82,1798,5.6,1.25,1,35],[82.7,1808,5.9,1.3,.95,36],[84.5,1846,6.6,1.9,.6,36]];
+ [66.98,1440,4,.9,1.02,32],[68.5,1468,5,1,1,34],[71.2,1540,7.4,2.75,.8,38],[73.4,1592,6.6,1.9,.9,38],
+ [75,1636,5.8,1.5,.95,37],[76.6,1672,5.4,.55,1.1,37],[78.6,1724,6.8,2.3,.86,37],[80.2,1737,6.1,1.3,.95,35],
+ [81.2,1739,6,1.25,.98,35],[82.3,1740,5.9,1.25,1,35],[83.2,1740.5,5.9,1.25,.98,35],[84.5,1743,6.6,1.6,.7,36]];
 function camAt(p){const K=p>=at(67)-.04?KEYS2:KEYS,b=p/BAR+1,n=K.length;let i=0;while(i<n-2&&b>=K[i+1][0])i++;
   const A=K[i],B=K[i+1],h=B[0]-A[0],u=clamp((b-A[0])/h,0,1),u2=u*u,u3=u2*u,m=(q,e)=>{const l=K[Math.max(0,q-1)],o=K[Math.min(n-1,q+1)];return(o[e]-l[e])/(o[0]-l[0])};
   return[1,2,3,4,5].map(e=>(2*u3-3*u2+1)*A[e]+(u3-2*u2+u)*h*m(i,e)+(3*u2-2*u3)*B[e]+(u3-u2)*h*m(i+1,e))}
 // облет: крутится не камера, а зал вокруг нее, поэтому свет на ткани всегда стоит правильно
-let camC=[0,5.6,1.55,.93,30],azOff=0,kick=0,kickV=0,held=0,wasAt=0,yaw=0,yaw0=0,idle=0;
+let camC=[0,5.6,1.55,.93,30],azOff=0,kick=0,kickV=0,held=0,wasAt=0,yaw=0,bank=0,side=0,yaw0=0,idle=0;
 function camStep(dt){
   const c=camAt(pos),cut=wasAt<at(67)-.04&&pos>=at(67)-.04;
   if(Math.abs(pos-wasAt)>.5){const o=camAt(wasAt);azOff+=o[0]-c[0]}   // перемотка и «с начала»: зал не прыгает
-  wasAt=pos;if(!touched||ended)idle+=dt*(ended?5:7);
+  wasAt=pos;if(!touched||ended&&clock-endAt>4)idle+=dt*5;else{const o=azOff+idle;idle+=clamp(Math.round(o/30)*30-o,-dt*.6,dt*.6)}   // к финалу проем света встает ровно за ней
   // крутишь без остановки: камера поднимается и отъезжает. бросил: опускается обратно
   held+=((touched&&!ended&&tape>.95?1:0)-held)*Math.min(1,dt*(tape>.95?.11:.7));
   // каждый свайп слегка толкает и камеру
   kickV+=(-kick*7-kickV*3.2)*dt;kick+=kickV*dt;
   const w=smooth(3.4,4.4,c[1])*(pos>=at(67)-.04?.35:1)*held,t=[c[0]+azOff+idle,c[1]+w*.7,c[2]+w*.45,c[3]-w*.06,c[4]],k=cut||!touched&&!clock?1:Math.min(1,dt*7);
   for(let i=1;i<5;i++)camC[i]+=(t[i]-camC[i])*k;camC[0]=cut||Math.abs(t[0]-camC[0])>150?t[0]:camC[0]+(t[0]-camC[0])*Math.min(1,dt*9);
-  yaw=(camC[0]+kick*13)*Math.PI/180}
+  // на вираже камера чуть заваливается, на общих планах фигура уходит с центра
+  const y1=(camC[0]+kick*13)*Math.PI/180,q=Math.min(1,dt*2.5);bank+=((cut?0:clamp((y1-yaw)/dt*.075,-.055,.055))-bank)*q;yaw=y1;side+=(Math.sin(yaw*.8)*.42*smooth(5,6.6,camC[1])*(pos>179?0:1)-side)*q}
 // сила сцены: в «мой пируэт» чуть, в «танцуй» на полную, к падению гаснет
 let dn=0,open=0,fly=0,lift=0,dip=0;const UP=181.97;
 const force=()=>fly>0&&fly<2?1-fly/2:!touched||ended?0:pos>=at(75)&&pos<at(76)?.35:pos>=at(67)&&pos<at(81)?1-smooth(at(79),at(81),pos):pos>=at(49)&&pos<at(57)?.4:0;
@@ -333,7 +334,7 @@ let heat=0,born=0,popAt=0,gone=0,from=0;const fallen=new Float32Array(MAXC),cc=n
 spots.length=0;for(const[rad,n]of[[2.75,7],[4.3,11],[5.9,15],[7.5,18]])for(let k=0;k<n;k++){const h=Math.sin(k*12.9+rad*7.7),a=(k+.5*(n&1)+h*.22)/n*6.28318;spots.push([Math.cos(a)*rad,Math.sin(a)*rad+h*.2,h*3,.97+.05*Math.sin(h*9),rad+h*.5])}
 let crowdN=MAXC;const hall={value:0};let gap=0;
 // время срыва, место в кадре в этот момент: вбок и вглубь
-const LONE=[[6.73,.78,-2.3],[42.62,-.85,-2.2],[62.8,.8,-1.9],[80.75,-.95,-1.8],[80.75,.95,-1.8],[107.66,.85,-1.7],[125.6,-.8,-1.7],[134.58,.75,-1.6],[134.58,-.95,-2.4]];
+const LONE=[[8.97,.78,-2.3],[31.4,-.85,-2.2],[62.8,.8,-1.9],[80.75,-.95,-1.8],[80.75,.95,-1.8],[107.66,.85,-1.7],[107.66,-.95,-2.4]];
 const slot=(x,z,q,h,g,y)=>{if(born>=Math.min(MAXC,crowdN)||g<.01)return;crowd.setMatrixAt(born,cm.compose(cp.set(x,y,z),cq.setFromAxisAngle(cu,q),cs.set(h*(1-Math.min(.45,y*.12)),h*(1+Math.min(.5,y*.14)),h*(1-Math.min(.45,y*.12)))));crowd.setColorAt(born++,cc.setRGB(g,g,g))};
 const hop=t=>t>0?9.5*Math.pow(t,2.1):0;
 function people(dt){pull=0;born=0;const ca=Math.cos(yaw),sa=Math.sin(yaw),live=touched&&!ended,on=live&&pos>=at(67)&&(tape>.9||pos>=at(79)),n=on?4+4*Math.floor((pos-at(67))/BAR*4):0;
@@ -389,7 +390,7 @@ float g=(h(floor(gl_FragCoord.xy/px.x)+t*61.)+h(floor(gl_FragCoord.xy/px.x*.5)+t
  uniforms:{a:{value:null},b:{value:null},rm:{value:null},t:{value:0},c:{value:0},asp:{value:1},ex:{value:1},pu:{value:0},li:{value:1},bt:{value:0},fx:{value:1},gh:{value:0},dk:{value:1},dn:{value:0},op:{value:0},ht:{value:0},rr:{value:0},ra:{value:0},cp:{value:new THREE.Vector3()},cx:{value:new THREE.Vector3()},cy:{value:new THREE.Vector3()},cz:{value:new THREE.Vector3()},px:{value:new THREE.Vector2(1,1)}},depthTest:false});
 const qs=new THREE.Scene(),quad=new THREE.Mesh(quadG,trail);quad.frustumCulled=false;qs.add(quad);
 let dead=false;
-function place(){const c=camC;cam.fov=c[4]*(1-(calm?0:.012*beat.v*(1-temp)));cam.position.set(0,c[2],c[1]);cam.lookAt(0,c[3]+fly*0,0);cam.updateProjectionMatrix()}
+function place(){const c=camC;cam.fov=c[4]*(1-(calm?0:.012*beat.v*(1-temp)));cam.position.set(0,c[2],c[1]);cam.lookAt(side,c[3],0);if(!calm)cam.rotateZ(bank);cam.updateProjectionMatrix()}
 function size(){const w=Math.max(80,innerWidth),h=Math.max(80,innerHeight);dpr=DP();R.setPixelRatio(dpr);R.setSize(w,h,false);const W=Math.max(2,w*dpr|0),H=Math.max(2,h*dpr|0);[rtA,rtB,rtC,bA,bB,rtR].forEach(r=>r&&r.dispose());
   const o={type:THREE.HalfFloatType};rtA=new THREE.WebGLRenderTarget(W,H,{...o,samples:LOW?2:4});rtB=new THREE.WebGLRenderTarget(W,H,{...o,depthBuffer:false});rtC=new THREE.WebGLRenderTarget(W,H,{...o,depthBuffer:false});
   {const q=LOW?5:4,o2={...o,depthBuffer:false};bA=new THREE.WebGLRenderTarget(W/q|0,H/q|0,o2);bB=new THREE.WebGLRenderTarget(W/q|0,H/q|0,o2)}rtR=new THREE.WebGLRenderTarget(W*.75|0,H*.75|0,{depthBuffer:false});dustM.uniforms.h.value=H*1.9;
@@ -498,7 +499,7 @@ function logic(dt){
   script(dt);const cold=touched&&!ended?shot[3]:0;if(cold!==tempGoal){frontFrom=tempGoal;tempGoal=cold;front=0}
   front=Math.min(9,front+dt*1.5);temp+=(tempGoal-temp)*Math.min(1,dt*4.2);
   hint.style.opacity=touched&&(Math.abs(omega)>1.2||!ended&&pos>=at(80)&&tape>.5||ended&&clock-endAt<3)?0:1;
-  {const e=touched&&fly>.55,o=touched&&full&&(ended||tape>.5)?1:0;if(ph.on!==o+e*2){ph.on=o+e*2;ph.style.opacity=o;ph.classList.toggle('end',e);hint.classList.toggle('up',e)}}
+  {const e=touched&&fly>.55,o=touched&&full&&(ended||tape>.5&&(pos>174.9||LONE.some(l=>pos>l[0]&&pos<l[0]+3.4)))?1:0;if(ph.on!==o+e*2){ph.on=o+e*2;ph.style.opacity=o;ph.classList.toggle('end',e);hint.classList.toggle('up',e)}}
   {const f=x=>(x/60|0)+':'+String(x%60|0).padStart(2,'0'),d=touched&&full&&!ended?f(pos)+' / 3:08':'';if($('date').textContent!==d)$('date').textContent=d}
   if(touched&&!full&&ac)hint.textContent='загружается';else if(hint.textContent==='загружается')hint.textContent='раскрути, чтобы услышать';
   lit+=((touched?ended?1:Math.max(tape,smooth(.4,4.5,Math.abs(omega))*.55):.3+.5*smooth(.5,4,Math.abs(omega)))*(touched?ended?.8:shot[4]?Math.max(.12,shot[4]):pos>147.2?1:.12:1)-lit)*Math.min(1,dt*(dir?7:4));spinA+=omega*dt*.55*(1+1.4*dn);dn+=(force()-dn)*Math.min(1,dt*(force()>dn?9:pos<at(77)?5:2));wt+=dt;camStep(dt);people(dt);
