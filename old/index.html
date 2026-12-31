@@ -43,7 +43,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
 {const tg=(n,p)=>{try{const j=JSON.stringify(p||{});if(window.TelegramWebviewProxy)TelegramWebviewProxy.postEvent(n,j);else if(parent!==window)parent.postMessage(JSON.stringify({eventType:n,eventData:p||{}}),'https://web.telegram.org')}catch(e){}};
 tg('web_app_ready');
 // вышла новая версия, а телеграм показывает сохраненную: один раз открыть свежую
-try{fetch('ver.txt?'+Date.now(),{cache:'no-store'}).then(q=>q.ok?q.text():'').then(v=>{v=v.trim();if(/^\d+$/.test(v)&&+v>4&&!location.search.includes('v='+v))location.replace(location.pathname+'?v='+v+location.hash)}).catch(()=>{})}catch(e){}
+try{fetch('ver.txt?'+Date.now(),{cache:'no-store'}).then(q=>q.ok?q.text():'').then(v=>{v=v.trim();if(/^\d+$/.test(v)&&+v>5&&!location.search.includes('v='+v))location.replace(location.pathname+'?v='+v+location.hash)}).catch(()=>{})}catch(e){}
 tg('web_app_expand');tg('web_app_setup_swipe_behavior',{allow_vertical_swipe:false});tg('web_app_set_header_color',{color:'#1a0305'});tg('web_app_set_background_color',{color:'#1a0305'})}
 const $=i=>document.getElementById(i),cv=$('c'),hint=$('hint');
 const clamp=(x,a,b)=>x<a?a:x>b?b:x,mix=(a,b,t)=>a+(b-a)*t,smooth=(a,b,x)=>{x=clamp((x-a)/(b-a),0,1);return x*x*(3-2*x)};
@@ -345,7 +345,7 @@ const RUN=6.6,FACE=.42,COAST=1.1;let grab=null,dir=0,power=0,clock=0,lastPush=-9
 function push(d,k){ // d сторона, k сила 0..1
   if(d!==dir){power=Math.min(.35,omega*d>0?Math.abs(omega)/RUN:0);dir=d}else if(plan)power=Math.min(1,Math.abs(omega)/RUN);
   plan=null;power=Math.min(1,power+k);lastPush=clock}
-cv.addEventListener('pointerdown',e=>{if(e.button>0||grab&&!e.isPrimary)return;grab={id:e.pointerId,x:e.clientX,d:0,run:0,gave:0};touched=true;cv.classList.add('on');try{cv.setPointerCapture(e.pointerId)}catch(x){}});
+cv.addEventListener('pointerdown',e=>{if(e.button>0||grab&&!e.isPrimary)return;grab={id:e.pointerId,x:e.clientX,d:0,run:0,gave:0};touched=true;cv.classList.add('on');st.swipes++;try{cv.setPointerCapture(e.pointerId)}catch(x){}});
 cv.addEventListener('pointermove',e=>{if(!grab||e.pointerId!==grab.id)return;const g=grab,dx=e.clientX-g.x,d=Math.sign(dx);g.x=e.clientX;if(!d)return;
   if(d!==g.d){g.d=d;g.run=0;g.gave=0}g.run+=Math.abs(dx);if(g.run<8)return;
   // один свайп дает от 0.4 (легкий) до 0.65 (длинный)
@@ -357,6 +357,17 @@ const drop=e=>{if(grab&&e.pointerId===grab.id){grab=null;cv.classList.remove('on
 addEventListener('blur',()=>{grab=null;cv.classList.remove('on')});
 for(const e of['contextmenu','gesturestart','selectstart','dragstart'])addEventListener(e,x=>x.preventDefault(),{passive:false});
 addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey||e.altKey)return;const d=e.key==='ArrowRight'?1:e.key==='ArrowLeft'?-1:0;if(d){touched=true;push(d,e.repeat?.12:.45);e.preventDefault()}});
+
+/* ---------- счетчик ---------- */
+// на экране его нет. шлет только: случайный номер, откуда пришел, свайпы и секунды. имени и ника нет
+const CNT={url:'https://okiuadlpvkqayqewnysv.supabase.co',key:'sb_publishable_qU2JHpCKJO1e8NFwUPTmKQ_0Qz9PdQa'},st={swipes:0,red:0,cold:0,crowd:false};let cntSent='',cntT=0,cntL=0;
+const cntId=()=>{const b=crypto.getRandomValues(new Uint8Array(16));b[6]=b[6]&15|64;b[8]=b[8]&63|128;const h=[...b].map(x=>x.toString(16).padStart(2,'0')).join('');return h.replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/,'$1-$2-$3-$4-$5')};
+const cntS=cntId();let cntV=cntS;try{cntV=localStorage.getItem('pir_v')||cntS;localStorage.setItem('pir_v',cntV)}catch(e){}
+let cntSrc='';try{const h=new URLSearchParams(location.hash.slice(1)),q=new URLSearchParams(location.search);cntSrc=q.get('tgWebAppStartParam')||new URLSearchParams(h.get('tgWebAppData')||'').get('start_param')||q.get('from')||''}catch(e){}
+function count(){try{if(!CNT.url.startsWith('http'))return;const b=JSON.stringify({p_sid:cntS,p_vid:cntV,p_src:cntSrc,p_swipes:st.swipes,p_red:Math.round(st.red),p_cold:Math.round(st.cold),p_crowd:st.crowd});if(b===cntSent)return;cntSent=b;
+  fetch(CNT.url+'/rest/v1/rpc/pirouette_ping',{method:'POST',keepalive:true,headers:{'content-type':'application/json',apikey:CNT.key},body:b}).catch(()=>{cntSent=''})}catch(e){}}
+function countStep(){const n=performance.now(),dt=Math.min(1,(n-(cntL||n))/1000);cntL=n;if(ac&&ac.state==='running'&&srcs.length&&tape>.3){if(tempGoal)st.cold+=dt;else st.red+=dt}if(born>=9)st.crowd=true;cntT+=dt;if(cntT>10){cntT=0;count()}}
+setTimeout(count,1500);document.addEventListener('visibilitychange',()=>{if(document.hidden)count()});addEventListener('pagehide',count);
 
 /* ---------- шаг ---------- */
 function logic(dt){
@@ -375,7 +386,7 @@ function logic(dt){
 }
 function tick(dt){logic(dt);dance(dt);const n=subs,h=1/60/n;normalsSim();for(let i=0;i<n;i++)sim(h);iron(.7);
   // если ткань все-таки разлетелась, тихо надеть заново
-  let sum=0,far=0;for(let k=0;k<P.length;k++){sum+=P[k];if(P[k]>far)far=P[k];else if(-P[k]>far)far=-P[k]}if(!(sum-sum===0)||far>3){if(!(angle-angle===0))angle=omega=want=0;reset();fixes++}mixSound(dt)}
+  let sum=0,far=0;for(let k=0;k<P.length;k++){sum+=P[k];if(P[k]>far)far=P[k];else if(-P[k]>far)far=-P[k]}if(!(sum-sum===0)||far>3){if(!(angle-angle===0))angle=omega=want=0;reset();fixes++}mixSound(dt);countStep()}
 let last=0,acc=0,slow=0,fr=0,STEP=0;
 const res=x=>()=>{if(dpr>x){dpr=x;size()}},STEPS=[res(1.25),()=>{FX=2;satin.sheen=0;satin.needsUpdate=true},res(1),()=>{crowdOK=false;born=Math.min(born,8)},()=>{FX=1},()=>{subs=1},()=>{iters=3},res(.8),()=>{FX=0;R.shadowMap.enabled=false;shp.visible=false},res(.65)];
 function loop(t){requestAnimationFrame(loop);if(dead||document.hidden)return;const d=Math.min(.05,(t-last)/1000||.016);last=t;acc+=d;let n=0;while(acc>=1/60&&n<2){tick(1/60);acc-=1/60;n++}if(acc>.05)acc=0;if(n){build();draw()}
